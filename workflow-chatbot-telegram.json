@@ -1,0 +1,836 @@
+{
+  "name": "workflow-chatbot-telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        376
+      ],
+      "id": "f8d400f3-ad2f-45a7-bdf9-cc439c9c83c9",
+      "name": "Telegram Trigger",
+      "webhookId": "f82ce983-865d-4caf-b054-8a8e25fbce4d",
+      "credentials": {
+        "telegramApi": {
+          "id": "MoNK8Np8AUYjQxXJ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "94d21560-8fd5-4cc5-a0ff-666b42aa1109",
+              "name": "chatId",
+              "value": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+              "type": "string"
+            },
+            {
+              "id": "daf5734f-2c65-4193-9cd0-b06a79529dca",
+              "name": "rawText",
+              "value": "={{$json.message.text || ''}}",
+              "type": "string"
+            },
+            {
+              "id": "9b4b11a5-f500-4612-abc5-403d07571155",
+              "name": "queue",
+              "value": "={{$json.message.text || ''}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        376
+      ],
+      "id": "e47e59e5-6472-4531-adb8-9b3150e0d00a",
+      "name": "Set - Entrada"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = String($json.rawText ?? '').trim().replace(/\\s+/g, ' ');\nconst semAcento = rawText.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\nconst partes = semAcento.split(',').map((p) => p.trim()).filter(Boolean);\n\nlet cidade = '';\nlet uf = '';\n\nif (partes.length >= 2) {\n  cidade = partes[0].toLowerCase();\n  uf = partes[1].toUpperCase();\n}\n\nconst ufValida = /^[A-Z]{2}$/.test(uf);\nconst queue = cidade && ufValida ? `${cidade},${uf},BR` : '';\n\nreturn [\n  {\n    json: {\n      ...$json,\n      cidade,\n      uf,\n      queue,\n      inputValido: Boolean(queue),\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        376
+      ],
+      "id": "bda59c83-e4b9-4e62-9538-96b69c4b99ea",
+      "name": "Code - Normalizar entrada"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5e140aac-ac7d-48fb-a8ed-1915579de99d",
+              "leftValue": "={{$json.inputValido}}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        376
+      ],
+      "id": "fc993dc6-4542-40ef-b4db-4b102c63ab58",
+      "name": "IF - Formato válido?"
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{$json.queue}}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            },
+            {
+              "name": "appid",
+              "value": "={{$env.OPENWEATHER_API_KEY}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        896,
+        280
+      ],
+      "id": "55f2389b-fb80-40c8-96f0-c6d341f3dd0d",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b6212603-6b7d-44a5-bf7c-a75b4794b6fe",
+              "name": "chatId",
+              "value": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+              "type": "string"
+            },
+            {
+              "id": "de56f773-395e-414a-961b-5015bc982887",
+              "name": "message",
+              "value": "❌ Formato inválido. Use Cidade,UF (ex.: São Paulo,SP).",
+              "type": "string"
+            },
+            {
+              "id": "7bbdb077-5648-42ff-8600-88557fb863c2",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1568,
+        864
+      ],
+      "id": "fb65552f-971b-4586-b83d-b34f2f1a8319",
+      "name": "Set - Erro Formato"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e4ba2891-0c68-467f-9213-98dbcfc3807c",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body?.main?.temp != null && !!$json.body?.name }}",
+              "rightValue": "200",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        280
+      ],
+      "id": "bf292301-2c6c-4679-a400-524501e2260f",
+      "name": "IF - Resposta Valida?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0fd6b586-1bc0-4e30-9e37-a241875f094e",
+              "name": "chatId",
+              "value": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+              "type": "string"
+            },
+            {
+              "id": "fa1d8779-1cf3-445b-8a50-d91d77fca64c",
+              "name": "ok",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "30d00e4e-9d9d-4e10-a19a-be2a98628655",
+              "name": "cityName",
+              "value": "={{$json.body.name}}",
+              "type": "string"
+            },
+            {
+              "id": "520cf664-a090-4c66-ba5e-a3b46dbc9c1f",
+              "name": "tempRounded",
+              "value": "={{Math.round($json.body.main.temp)}}",
+              "type": "string"
+            },
+            {
+              "id": "805714df-cc78-49f8-a658-33cee4ea35a9",
+              "name": "fallbackMessage",
+              "value": "={{'🌤 A temperatura em ' + $json.body.name + ' é de ' + Math.round($json.body.main.temp) + '°C.'}}",
+              "type": "string"
+            },
+            {
+              "id": "effec825-f8d4-4f35-a3b2-a1b918f65ecc",
+              "name": "message",
+              "value": "={{'🌤 A temperatura em ' + $json.body.name + ' é de ' + Math.round($json.body.main.temp) + '°C.'}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        88
+      ],
+      "id": "0d34a0e2-0ad5-4555-9a6f-9871fa77e10c",
+      "name": "Set - Mensagem sucesso"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "be940dbb-b8f4-44a4-9bcc-47a191a01031",
+              "name": "chatId",
+              "value": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+              "type": "string"
+            },
+            {
+              "id": "e5da2640-9f3d-4fae-9966-f59f8f62efeb",
+              "name": "message",
+              "value": "❌ Cidade não encontrada. Use o formato Cidade,UF (ex.: São Paulo,SP).",
+              "type": "string"
+            },
+            {
+              "id": "f59adff3-bf5a-4d8d-83f1-b9b1403fc845",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1568,
+        480
+      ],
+      "id": "b66f0c07-2c71-4289-a14c-e2124985e927",
+      "name": "Set - Erro Cidade"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{$json.message}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1928,
+        672
+      ],
+      "id": "9471c213-b13c-472a-89db-8b2232136ac1",
+      "name": "Telegram - Send Message",
+      "webhookId": "1d8d7875-8a76-4080-a9c7-a233bd116367",
+      "credentials": {
+        "telegramApi": {
+          "id": "MoNK8Np8AUYjQxXJ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{ $json.fallbackMessage }}"
+            },
+            {
+              "type": "HumanMessagePromptTemplate",
+              "message": "={{ $json.message }}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1824,
+        -320
+      ],
+      "id": "30105ee6-b56d-41ec-b2da-7b164580931c",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        -96
+      ],
+      "id": "9f820282-07a0-44df-8fba-f93dc6f6c9f1",
+      "name": "Google Gemini Chat Model",
+      "notesInFlow": false,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "CJslucIUyi4l7npx",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "963d39b8-6d98-48d7-b917-a206688fa89f",
+              "leftValue": "={{$env.USE_GEMINI === \"true\"}}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        88
+      ],
+      "id": "e3fefdd7-5483-4b14-b682-3eaadce8bc57",
+      "name": "IF - Usar Gemini?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ $('Set - Mensagem sucesso').item.json.fallbackMessage }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1928,
+        288
+      ],
+      "id": "b96b1f4b-8769-4a2c-b62c-9253cb118206",
+      "name": "Send a text message",
+      "webhookId": "a989fc12-0d27-437e-bcae-ad5333a74c0a",
+      "credentials": {
+        "telegramApi": {
+          "id": "MoNK8Np8AUYjQxXJ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "db7f9a52-be56-470f-becd-bb44d72c4640",
+              "leftValue": "={{ $json.output.ok === true && !!$json.output.message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2288,
+        -112
+      ],
+      "id": "cd64817c-c798-4c5b-87ca-90df650aa01e",
+      "name": "IF - Gemini ok?"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\"ok\": true, \"message\": \"texto reescrito\"}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1920,
+        -96
+      ],
+      "id": "d009ea5e-e240-41b8-8551-938d210eaeef",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "Tente novamente em instantes.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1568,
+        672
+      ],
+      "id": "4da8fbc8-ed77-4f0f-984c-a423be73695e",
+      "name": "Send a text message3",
+      "webhookId": "bf7e0215-ffe0-4fc4-8a92-f1223030865e",
+      "credentials": {
+        "telegramApi": {
+          "id": "MoNK8Np8AUYjQxXJ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5a138209-ee85-487c-ae52-425e0fdfcbb8",
+              "leftValue": "={{$json.statusCode === 404}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1344,
+        576
+      ],
+      "id": "3225de36-737f-4508-aa21-ef1f6c108fc3",
+      "name": "IF - Qual ERRO?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ $json.output.message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2512,
+        -208
+      ],
+      "id": "3e316022-da1c-4318-85eb-a6f9cf03f398",
+      "name": "Telegram - Mensagem reescrita (Gemini ok)",
+      "webhookId": "9d9b4070-92a7-47e0-a79a-4858eb94bec6",
+      "credentials": {
+        "telegramApi": {
+          "id": "MoNK8Np8AUYjQxXJ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ $('Set - Mensagem sucesso').item.json.fallbackMessage }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2512,
+        -16
+      ],
+      "id": "d1dba1ce-7e39-447e-bbd3-c8b9a7353ab9",
+      "name": "Telegram - Fallback quando Gemini falha",
+      "webhookId": "9d9b4070-92a7-47e0-a79a-4858eb94bec6",
+      "credentials": {
+        "telegramApi": {
+          "id": "MoNK8Np8AUYjQxXJ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        112
+      ],
+      "id": "3f2bfc36-2ecf-44f1-96ea-504047508fea",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "CJslucIUyi4l7npx",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set - Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Entrada": {
+      "main": [
+        [
+          {
+            "node": "Code - Normalizar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Normalizar entrada": {
+      "main": [
+        [
+          {
+            "node": "IF - Formato válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Formato válido?": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set - Erro Formato",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Erro Formato": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "IF - Resposta Valida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Resposta Valida?": {
+      "main": [
+        [
+          {
+            "node": "Set - Mensagem sucesso",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IF - Qual ERRO?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Mensagem sucesso": {
+      "main": [
+        [
+          {
+            "node": "IF - Usar Gemini?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Erro Cidade": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Send Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "IF - Gemini ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Usar Gemini?": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Gemini ok?": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Mensagem reescrita (Gemini ok)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram - Fallback quando Gemini falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Qual ERRO?": {
+      "main": [
+        [
+          {
+            "node": "Set - Erro Cidade",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d0aa074c-efb2-46a9-9064-e3a4dd3824fb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3bf87125b0536dcbfab3d0b0d5e4f0553e8e48e8b529efee20bde5cd37fe692b"
+  },
+  "id": "X1VARa4v3WX3fTY1",
+  "tags": []
+}
