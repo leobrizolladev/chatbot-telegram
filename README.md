@@ -8,6 +8,25 @@ Chatbot no Telegram que informa a temperatura atual de cidades do Brasil. O usu�
 - Conta no [OpenWeather](https://home.openweathermap.org/) (API Key gratuita)
 - Bot do Telegram (token via [@BotFather](https://t.me/BotFather))
 
+## Rodar com Docker (opcional)
+
+O repositório inclui um `docker-compose.yml` para subir o N8N com Postgres e Redis.
+
+1. Copie o arquivo de exemplo e preencha as variáveis:
+   ```bash
+   cp .env.example .env
+   ```
+   Edite o `.env` e defina pelo menos `OPENWEATHER_API_KEY` e `TELEGRAM_BOT_TOKEN`. As credenciais do Telegram também precisam ser configuradas no N8N após o primeiro acesso.
+
+2. Suba os containers:
+   ```bash
+   docker compose up -d
+   ```
+
+3. Acesse o N8N em **http://localhost:5678**. Importe o workflow `workflow-chatbot-telegram.json` e configure as credenciais na interface.
+
+Se for expor o N8N na internet (webhooks/Telegram), preencha no `.env`: `NGROK_AUTHTOKEN`, `NGROK_DOMAIN` e `WEBHOOK_URL`. Consulte o [ngrok](https://ngrok.com/) para obter o domínio e o token.
+
 ## Variáveis de ambiente
 
 Configure no N8N (ou no `.env` do Docker) as variáveis abaixo. **Não coloque tokens ou chaves no repositório.**
@@ -17,8 +36,13 @@ Configure no N8N (ou no `.env` do Docker) as variáveis abaixo. **Não coloque t
 | `OPENWEATHER_API_KEY` | Sim | API Key da OpenWeather (obtida em https://home.openweathermap.org/api_keys) |
 | `TELEGRAM_BOT_TOKEN` | Sim* | Token do bot do Telegram (obtido com @BotFather). No N8N costuma ser configurado nas **Credenciais** do nó Telegram. |
 | `USE_GEMINI` | Não | Se definida como `"true"`, o workflow usa o Google Gemini para reescrever a mensagem de temperatura. Caso contrário, envia a mensagem determinística (fallback). |
+| `NGROK_AUTHTOKEN` | Não** | Token do ngrok (apenas se usar o serviço ngrok no Docker para expor o N8N). |
+| `NGROK_DOMAIN` | Não** | Domínio ngrok (ex.: `seu-app.ngrok-free.dev`). |
+| `WEBHOOK_URL` | Não** | URL pública do N8N (ex.: `https://seu-dominio.ngrok-free.dev`) para webhooks. |
 
 \* O token do Telegram é configurado nas credenciais do nó "Telegram" no N8N; a variável `TELEGRAM_BOT_TOKEN` pode ser usada ao criar a credencial, dependendo da sua instalação.
+
+\** Necessárias apenas se for usar o docker-compose com o serviço ngrok para expor o N8N na internet.
 
 ## Passos para importar o workflow no N8N
 
